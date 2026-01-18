@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:MetroRouteSim.Visual.ViewModels"
+             xmlns:models="using:MetroRouteSim.Visual.Models"
+             xmlns:converters="using:MetroRouteSim.Visual.Converters"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
+             x:Class="MetroRouteSim.Visual.Views.MainView"
+             x:DataType="vm:MainViewModel">
+
+    <UserControl.Resources>
+        <converters:NodeTypeToBrushConverter x:Key="TypeToBrushConverter"/>
+    </UserControl.Resources>
+
+    <Grid Background="#0A0A12">
+        <!-- Background Map Image -->
+        <Image Source="avares://MetroRouteSim.Visual/Assets/istanbul_roads.png" Stretch="Fill" Opacity="0.5"/>
+
+        <!-- Vignette Overlay -->
+        <Rectangle IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.9" RadiusY="0.9">
+                    <GradientStop Color="#00000000" Offset="0.3"/>
+                    <GradientStop Color="#99000000" Offset="1.0"/>
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <!-- Grid Visualization Overlay -->
+        <ItemsControl ItemsSource="{Binding GridNodes}" Margin="0,60,0,100">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="200" Columns="240" Background="Transparent"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="models:Node">
+                    <Border Background="{Binding Type, Converter={StaticResource TypeToBrushConverter}}" 
+                            Opacity="0.9" CornerRadius="1">
+                        <Border.Transitions>
+                             <Transitions>
+                                 <BrushTransition Property="Background" Duration="0:0:0.25"/>
+                             </Transitions>
+                        </Border.Transitions>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Path Canvas for Smooth Line Rendering -->
+        <Canvas x:Name="PathCanvas" Margin="0,60,0,100" IsHitTestVisible="False"/>
+        
+        <!-- Header Bar -->
+        <Border VerticalAlignment="Top" Background="#E6101020" Padding="20,12">
+            <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Left">
+                    <TextBlock Text="◉" FontSize="24" Foreground="#00D4FF" VerticalAlignment="Center"/>
+                    <TextBlock Text="ISTANBUL ROUTE FINDER" FontSize="18" FontWeight="Bold" 
+                               Foreground="White" VerticalAlignment="Center"/>
+                </StackPanel>
+                
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                    <Border Background="#20FFFFFF" CornerRadius="6" Padding="12,6">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="●" FontSize="10" Foreground="#00FF88" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding IsRunning, StringFormat='Running: {0}'}" 
+                                       Foreground="#AAAAAA" FontSize="12"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Bottom Control Panel -->
+        <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,25"
+                CornerRadius="16" Background="#E6151525" Padding="8">
+            <Border.BoxShadow>
+                <BoxShadows>0 8 32 0 #40000000</BoxShadows>
+            </Border.BoxShadow>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="primary" Command="{Binding StartCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="▶" FontSize="12"/>
+                        <TextBlock Text="START"/>
+                    </StackPanel>
+                </Button>
+                
+                <Button Classes="secondary" Command="{Binding ResetCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="↻" FontSize="14"/>
+                        <TextBlock Text="NEW ROUTE"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

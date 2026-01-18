@@ -1,0 +1,87 @@
+# Build results
+bin/
+obj/
+
+# IDE specific files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider specific
+*.sln.iml
+
+# User-specific files
+*.rsuser
+
+# macOS system files
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows system files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# Dotnet specific
+*.log
+*.cache
+*.tmp
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# NuGet packages
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+*.nuget.props
+*.nuget.targets
+
+# Test results
+TestResults/
+*.trx
+
+# Coverage results
+coverage/
+*.coveragexml
+
+# Publish output
+publish/
+out/
+
+# Avalonia specific
+Generated/
+
+# JetBrains Rider
+.idea/
+*.sln.iml
+
+# Benchmark results
+BenchmarkDotNet.Artifacts/
+
+# Debug files
+*.pdb
+
+# Local environment settings
+*.local
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
