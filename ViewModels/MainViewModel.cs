@@ -15,11 +15,13 @@ namespace MetroRouteSim.Visual.ViewModels
     public partial class MainViewModel : ViewModelBase
     {
         private readonly Dijkstra _dijkstra;
+        private readonly AStar _aStar;
         private Node? _startNode;
         private Node? _endNode;
         private bool _isRunning;
         private int _rows = 20;
         private int _cols = 20;
+        private Node[,]? _grid; // Store grid reference
 
         public ObservableCollection<Node> GridNodes { get; } = new();
         
@@ -32,9 +34,26 @@ namespace MetroRouteSim.Visual.ViewModels
             set => SetProperty(ref _isRunning, value);
         }
 
+        public List<string> Algorithms { get; } = new() { "Dijkstra", "A* (Euclidean)" };
+        
+        private string _selectedAlgorithm = "Dijkstra";
+        public string SelectedAlgorithm
+        {
+            get => _selectedAlgorithm;
+            set => SetProperty(ref _selectedAlgorithm, value);
+        }
+
+        private int _visualizationSpeed = 20;
+        public int VisualizationSpeed
+        {
+            get => _visualizationSpeed;
+            set => SetProperty(ref _visualizationSpeed, value);
+        }
+
         public MainViewModel()
         {
             _dijkstra = new Dijkstra();
+            _aStar = new AStar();
             Task.Run(InitializeGridFromMap);
         }
 
@@ -50,7 +69,8 @@ namespace MetroRouteSim.Visual.ViewModels
             _rows = 200;
 
             // Initialize 2D array
-            var dGrid = new Node[_rows, _cols];
+            _grid = new Node[_rows, _cols];
+            var dGrid = _grid;
 
             try 
             {
@@ -96,8 +116,66 @@ namespace MetroRouteSim.Visual.ViewModels
                  await Dispatcher.UIThread.InvokeAsync(() => InitializeGridRandom(dGrid));
             }
 
-            // Pick smart connected endpoints
-             await Dispatcher.UIThread.InvokeAsync(() => GenerateConnectedEndpoints(dGrid));
+            // Pick smart connected endpoints - ONLY if we don't have them set manually effectively?
+            // Actually, for "New Route" we might want random.
+            // But if user clicks, we overwrite.
+            await Dispatcher.UIThread.InvokeAsync(() => GenerateConnectedEndpoints(dGrid));
+        }
+
+        public void HandleMapClick(double relativeX, double relativeY, bool isRightClick)
+        {
+            if (IsRunning || _grid == null) return;
+
+            // relativeX is Horizontal (Col/Y), relativeY is Vertical (Row/X)
+            int col = (int)(relativeX * _cols);
+            int row = (int)(relativeY * _rows);
+
+            // Clamp
+            col = Math.Clamp(col, 0, _cols - 1);
+            row = Math.Clamp(row, 0, _rows - 1);
+
+            var node = _grid[row, col];
+            
+            if (node.Type == NodeType.Wall) return; // Don't click on walls
+
+            if (!isRightClick)
+            {
+                // Left Click = Set Start
+                SetStartNode(node);
+            }
+            else
+            {
+                // Right Click = Set End
+                SetEndNode(node);
+            }
+        }
+
+        private void SetStartNode(Node node)
+        {
+            if (_startNode != null)
+            {
+                _startNode.Type = NodeType.Empty; // Reset old start
+            }
+            
+            _startNode = node;
+            _startNode.Type = NodeType.Start;
+            
+            // If we overwrite End, clear End
+            if (_endNode == _startNode) _endNode = null;
+        }
+
+        private void SetEndNode(Node node)
+        {
+            if (_endNode != null)
+            {
+                _endNode.Type = NodeType.Empty; // Reset old end
+            }
+
+            _endNode = node;
+            _endNode.Type = NodeType.End;
+
+            // If we overwrite Start, clear Start
+            if (_startNode == _endNode) _startNode = null;
         }
 
         private void GenerateConnectedEndpoints(Node[,] grid)
@@ -222,8 +300,6 @@ namespace MetroRouteSim.Visual.ViewModels
         {
             // Zoom Disabled by User Request
             ZoomScale = 1.0;
-            // if (_startNode == null || _endNode == null) return;
-            // ... (rest logic disabled) ...
         }
 
         private Avalonia.Point _zoomOrigin = new(0.5, 0.5);
@@ -249,13 +325,6 @@ namespace MetroRouteSim.Visual.ViewModels
                     GridNodes.Add(node);
                 }
             }
-             // ... Random Logic ...
-        }
-
-        private void InitializeGrid() 
-        {
-            // Placeholder to satisfy constructor if needed, 
-            // but we call InitializeGridFromMap async.
         }
 
         [RelayCommand]
@@ -267,7 +336,14 @@ namespace MetroRouteSim.Visual.ViewModels
             
             // Re-build 2D array from flat list for algorithm
             // (Assuming fixed size, we can index directly or reconstruction)
-            var grid = new Node[_rows, _cols];
+            // Use existing _grid if available 
+            var grid = _grid ?? new Node[_rows, _cols];
+            if (_grid == null) 
+            {
+                // Fallback reconstruction if _grid was lost (shouldn't happen)
+                 foreach (var node in GridNodes) grid[node.X, node.Y] = node;
+            }
+
             foreach (var node in GridNodes)
             {
                 grid[node.X, node.Y] = node;
@@ -284,39 +360,33 @@ namespace MetroRouteSim.Visual.ViewModels
             
             await Task.Run(async () =>
             {
-                var path = await _dijkstra.FindPathAsync(
-                    _startNode, 
-                    _endNode, 
-                    grid, 
-                    _rows, 
-                    _cols, 
-                    (n) => 
-                    {
-                        // Ensure UI update on UI thread
-                        // Dispatcher.UIThread.Post(() => { /* handled by INotifyPropertyChanged */ });
-                        // Since we modify properties of Node which implements INPC, 
-                        // and Avalonia bindings listen to it, cross-thread updates *might* throw
-                        // depending on Avalonia version check. Usually properties need UI thread.
-                        Dispatcher.UIThread.InvokeAsync(() => 
-                        { 
-                            // This callback is for visualization during algo
-                        });
-                    }, 
-                    delayMs: 20
-                );
+                List<Node> path;
+                
+                var callback = new Action<Node>((n) => 
+                {
+                   Dispatcher.UIThread.InvokeAsync(() => { });
+                });
 
-                Dispatcher.UIThread.InvokeAsync(() =>
+                int delay = VisualizationSpeed;
+
+                if (SelectedAlgorithm.StartsWith("A*"))
+                {
+                    path = await _aStar.FindPathAsync(
+                        _startNode, _endNode, grid, _rows, _cols, callback, delayMs: delay);
+                }
+                else
+                {
+                    path = await _dijkstra.FindPathAsync(
+                         _startNode, _endNode, grid, _rows, _cols, callback, delayMs: delay);
+                }
+
+                await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     PathPoints.Clear();
                     if (path.Count > 0)
                     {
-                        // Don't color cells as Path anymore - we'll draw a line instead
-                        // Calculate pixel-like positions for the polyline
-                        // Grid is 240 cols x 200 rows. We need to map node coords to relative positions.
                         foreach (var node in path)
                         {
-                            // Convert grid coords to approximate relative position (0-1 range)
-                            // Then View will scale to actual Canvas size
                             double relX = (double)node.Y / _cols; // Y is column = horizontal
                             double relY = (double)node.X / _rows; // X is row = vertical
                             PathPoints.Add(new Avalonia.Point(relX, relY));

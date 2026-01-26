@@ -59,5 +59,21 @@ namespace MetroRouteSim.Visual.Views
                 PathCanvas.Children.Add(_pathLine);
             }
         }
+        private void OnMapPointerPressed(object sender, Avalonia.Input.PointerPressedEventArgs e)
+        {
+            if (DataContext is MainViewModel vm && sender is Control control)
+            {
+                 var point = e.GetPosition(control);
+                 
+                 // Normalize to 0-1
+                 double relX = point.X / control.Bounds.Width;
+                 double relY = point.Y / control.Bounds.Height;
+                 
+                 var props = e.GetCurrentPoint(control).Properties;
+                 bool isRightClick = props.IsRightButtonPressed;
+
+                 vm.HandleMapClick(relX, relY, isRightClick);
+            }
+        }
     }
 }
